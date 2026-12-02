@@ -435,6 +435,7 @@
 
   .btn-delete:hover { background: rgba(200,0,0,0.4); }
 
+  /* EMPTY STATE */
   .empty-state {
     text-align: center;
     padding: 80px 24px;
@@ -496,6 +497,8 @@
 
   .lightbox-dl {
     display: block;
+    width: 100%;
+    border: none;
     margin-top: 12px;
     text-align: center;
     background: var(--accent);
@@ -506,7 +509,6 @@
     letter-spacing: 0.12em;
     text-transform: uppercase;
     padding: 10px 24px;
-    text-decoration: none;
     cursor: pointer;
     transition: background 0.15s;
   }
@@ -567,7 +569,7 @@
 
   <!-- Admin Upload Panel -->
   <div id="upload-panel">
-    <span class="upload-label">Fotoğraf Yükle (cyberpengu1n)</span>
+    <span class="upload-label">Fotoğraf Yükle (Herkese Açık Yayınlanır)</span>
     <div class="upload-row">
       <div class="file-input-wrap">
         <div class="file-drop-zone" id="drop-label">Dosya seç veya buraya sürükle…</div>
@@ -598,7 +600,7 @@
   <div class="lightbox-inner">
     <button class="lightbox-close" onclick="closeLightbox()">✕</button>
     <img id="lightbox-img" src="" alt="">
-    <a id="lightbox-dl" class="lightbox-dl">İndir</a>
+    <button id="lightbox-dl" class="lightbox-dl" type="button">İndir</button>
   </div>
 </div>
 
@@ -606,11 +608,11 @@
   const GUEST_PW = '123';
   const ADMIN_PW = '2044';
 
-  // ── CLOUDINARY AYARLARI (Token gerektirmez, silinmez) ──
+  // ── BURAYA SADECE CLOUDINARY BİLGİLERİNİ YAZ (TOKEN YOK) ──
   const CLOUDINARY_CONFIG = {
-    cloudName: 'zchyhidp',     // Örn: dxyz123
-    uploadPreset: 'smgo_public',  // Unsigned yaptığın preset adı
-    tag: 'smgo_arsiv'
+    cloudName: 'zchyhidp',
+    uploadPreset: 'smgo_public',
+    tag: 'smgo_public_archive'
   };
 
   let currentRole = null;
@@ -664,9 +666,7 @@
     document.getElementById('role-badge').classList.remove('admin');
   }
 
-  /* ── PUBLIC LIST VIA CLOUDINARY TAG JSON ──
-     Not: Cloudinary hesabında Settings > Security > "Resource list" seçeneğini açarsan
-     aşağıdaki JSON uç noktası herkese açık listeyi döndürür. */
+  /* ── PUBLIC LIST (CLOUDINARY TAG LIST) ── */
   async function fetchAndRenderGallery() {
     const grid = document.getElementById('gallery-grid');
     const empty = document.getElementById('empty-state');
@@ -683,7 +683,8 @@
       const res = await fetch(listUrl);
       if (res.status === 404) {
         cachedPhotos = [];
-        renderGallery();
+        emptyText.textContent = 'Arşiv boş. Henüz fotoğraf yüklenmedi.';
+        count.textContent = '';
         return;
       }
       if (!res.ok) throw new Error('Liste alınamadı');
@@ -692,23 +693,27 @@
       const resources = Array.isArray(data.resources) ? data.resources : [];
 
       cachedPhotos = resources
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-        .map(item => {
-          const customName = item.context && item.context.custom && item.context.custom.caption
-            ? item.context.custom.caption
-            : item.public_id.split('/').pop();
-          const url = `https://res.cloudinary.com/${CLOUDINARY_CONFIG.cloudName}/image/upload/v${item.version}/${item.public_id}.${item.format}`;
+        .map(r => {
+          const ctxName = r.context && r.context.custom && r.context.custom.title
+            ? decodeURIComponent(r.context.custom.title)
+            : r.public_id.split('/').pop();
+          const format = r.format || 'jpg';
+          const url = `https://res.cloudinary.com/${CLOUDINARY_CONFIG.cloudName}/image/upload/v${r.version}/${r.public_id}.${format}`;
           return {
-            id: item.public_id,
-            name: customName,
+            id: r.public_id,
+            name: ctxName,
+            fileName: `${ctxName}.${format}`,
             url: url
           };
-        });
+        })
+        .reverse();
 
       renderGallery();
     } catch {
-      // Resource list kapalıysa veya henüz hiç yükleme yapılmadıysa boş/bilgi durumu
-      renderGallery();
+      cachedPhotos = [];
+      empty.style.display = 'block';
+      emptyText.textContent = 'Arşiv henüz boş veya Cloudinary ayarları eksik.';
+      count.textContent = '';
     }
   }
 
@@ -740,6 +745,8 @@
 
     showStatus('Yükleniyor…', '');
 
+    const uploadUrl = `https://api.cloudinary.com/v1_1/${CLOUDINARY_CONFIG.cloudName}/image/upload`;
+
     for (let i = 0; i < selectedFiles.length; i++) {
       const file = selectedFiles[i];
       const displayName = selectedFiles.length === 1 && nameVal
@@ -750,23 +757,14 @@
       formData.append('file', file);
       formData.append('upload_preset', CLOUDINARY_CONFIG.uploadPreset);
       formData.append('tags', CLOUDINARY_CONFIG.tag);
-      formData.append('context', `caption=${displayName}`);
+      formData.append('context', `title=${encodeURIComponent(displayName)}`);
 
       try {
-        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CONFIG.cloudName}/image/upload`, {
+        const res = await fetch(uploadUrl, {
           method: 'POST',
           body: formData
         });
-
-        if (res.ok) {
-          const uploaded = await res.json();
-          cachedPhotos.unshift({
-            id: uploaded.public_id,
-            name: displayName,
-            url: uploaded.secure_url
-          });
-          uploadedCount++;
-        }
+        if (res.ok) uploadedCount++;
       } catch (e) {
         console.error(e);
       }
@@ -775,11 +773,11 @@
     btn.disabled = false;
 
     if (uploadedCount > 0) {
-      showStatus(`${uploadedCount} fotoğraf herkese açık yüklendi.`, 'success');
+      showStatus(`${uploadedCount} fotoğraf herkese açık olarak yüklendi.`, 'success');
       resetUpload();
-      renderGallery();
+      setTimeout(() => fetchAndRenderGallery(), 700);
     } else {
-      showStatus('Yükleme başarısız. Cloud Name veya Unsigned Preset adını kontrol edin.', 'error');
+      showStatus('Yükleme başarısız. Cloud Name veya Unsigned Upload Preset adını kontrol edin.', 'error');
     }
   }
 
@@ -797,7 +795,7 @@
     el.className = 'upload-status ' + type;
   }
 
-  /* ── GALLERY ── */
+  /* ── GALLERY & DIRECT DOWNLOAD ── */
   function renderGallery() {
     const grid = document.getElementById('gallery-grid');
     const empty = document.getElementById('empty-state');
@@ -825,17 +823,38 @@
         <div class="photo-overlay">
           <div class="photo-name">${escHtml(p.name)}</div>
           <div class="photo-actions">
-            <a
+            <button
+              type="button"
               class="btn-download"
-              href="${p.url}"
-              download="${escAttr(p.name)}"
-              target="_blank"
-              onclick="event.stopPropagation()"
-            >İndir</a>
+              onclick="event.stopPropagation(); forceDownload('${escAttr(p.url)}', '${escAttr(p.fileName)}')"
+            >İndir</button>
           </div>
         </div>
       </div>
     `).join('');
+  }
+
+  function forceDownload(url, filename) {
+    const cleanName = filename || 'foto.jpg';
+
+    // Cloudinary fl_attachment ile doğrudan indirmeyi zorlar
+    if (url.includes('res.cloudinary.com') && url.includes('/upload/')) {
+      const dlUrl = url.replace('/upload/', `/upload/fl_attachment:${encodeURIComponent(cleanName.replace(/\.[^/.]+$/, ''))}/`);
+      const a = document.createElement('a');
+      a.href = dlUrl;
+      a.download = cleanName;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      return;
+    }
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = cleanName;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   }
 
   /* ── LIGHTBOX ── */
@@ -844,9 +863,10 @@
     if (!p) return;
     document.getElementById('lightbox-img').src = p.url;
     const dl = document.getElementById('lightbox-dl');
-    dl.href = p.url;
-    dl.download = p.name;
-    dl.target = '_blank';
+    dl.onclick = (e) => {
+      e.stopPropagation();
+      forceDownload(p.url, p.fileName);
+    };
     dl.textContent = `İndir — ${p.name}`;
     document.getElementById('lightbox').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -865,7 +885,7 @@
   });
 
   function escHtml(str) {
-    return str.replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
+    return String(str).replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
   }
   function escAttr(str) { return escHtml(str).replace(/'/g, "\\'"); }
 </script>
