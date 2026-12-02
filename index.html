@@ -435,7 +435,6 @@
 
   .btn-delete:hover { background: rgba(200,0,0,0.4); }
 
-  /* EMPTY STATE */
   .empty-state {
     text-align: center;
     padding: 80px 24px;
@@ -607,13 +606,11 @@
   const GUEST_PW = '123';
   const ADMIN_PW = '2044';
 
-  // ── BURAYI KENDİ BİLGİLERİNLE DOLDUR ──
-  const GITHUB_CONFIG = {
-    owner: 'emircanbaba',       // GitHub kullanıcı adın
-    repo: '-mgo-gizli-ar-iv-by-cyberpengu1n',             // Public olan GitHub depo adın
-    branch: 'main',                // Genelde 'main'
-    folder: 'uploads',             // Fotoğrafların kaydedileceği klasör
-    token: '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'   // Fine-grained Personal Access Token (Sadece bu depoya Contents: Read & Write yetkili)
+  // ── CLOUDINARY AYARLARI (Token gerektirmez, silinmez) ──
+  const CLOUDINARY_CONFIG = {
+    cloudName: 'zchyhidp',     // Örn: dxyz123
+    uploadPreset: 'smgo_public',  // Unsigned yaptığın preset adı
+    tag: 'smgo_arsiv'
   };
 
   let currentRole = null;
@@ -667,9 +664,11 @@
     document.getElementById('role-badge').classList.remove('admin');
   }
 
-  /* ── GITHUB PUBLIC STORAGE ── */
+  /* ── PUBLIC LIST VIA CLOUDINARY TAG JSON ──
+     Not: Cloudinary hesabında Settings > Security > "Resource list" seçeneğini açarsan
+     aşağıdaki JSON uç noktası herkese açık listeyi döndürür. */
   async function fetchAndRenderGallery() {
-    const grid  = document.getElementById('gallery-grid');
+    const grid = document.getElementById('gallery-grid');
     const empty = document.getElementById('empty-state');
     const emptyText = document.getElementById('empty-text');
     const count = document.getElementById('gallery-count');
@@ -678,43 +677,38 @@
     emptyText.textContent = 'Arşiv yükleniyor…';
     grid.innerHTML = '';
 
-    const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.folder}?ref=${GITHUB_CONFIG.branch}&t=${Date.now()}`;
+    const listUrl = `https://res.cloudinary.com/${CLOUDINARY_CONFIG.cloudName}/image/list/${CLOUDINARY_CONFIG.tag}.json?t=${Date.now()}`;
 
     try {
-      const res = await fetch(apiUrl, {
-        headers: { 'Accept': 'application/vnd.github.v3+json' }
-      });
-
+      const res = await fetch(listUrl);
       if (res.status === 404) {
         cachedPhotos = [];
-        emptyText.textContent = 'Arşiv boş. Henüz fotoğraf yüklenmedi.';
-        count.textContent = '';
+        renderGallery();
         return;
       }
+      if (!res.ok) throw new Error('Liste alınamadı');
 
-      if (!res.ok) throw new Error('Veri çekilemedi');
+      const data = await res.json();
+      const resources = Array.isArray(data.resources) ? data.resources : [];
 
-      const files = await res.json();
-      cachedPhotos = files
-        .filter(f => f.type === 'file' && /\.(jpg|jpeg|png|gif|webp)$/i.test(f.name))
-        .map(f => {
-          // Dosya adı formatı: timestamp__Görünenİsim.uzantı
-          const cleanName = f.name.replace(/^\d+__/, '').replace(/\.[^/.]+$/, '');
+      cachedPhotos = resources
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .map(item => {
+          const customName = item.context && item.context.custom && item.context.custom.caption
+            ? item.context.custom.caption
+            : item.public_id.split('/').pop();
+          const url = `https://res.cloudinary.com/${CLOUDINARY_CONFIG.cloudName}/image/upload/v${item.version}/${item.public_id}.${item.format}`;
           return {
-            id: f.sha,
-            fileName: f.name,
-            path: f.path,
-            sha: f.sha,
-            name: decodeURIComponent(cleanName),
-            url: f.download_url
+            id: item.public_id,
+            name: customName,
+            url: url
           };
-        })
-        .reverse(); // En son yüklenen en üstte
+        });
 
       renderGallery();
-    } catch (err) {
-      empty.style.display = 'block';
-      emptyText.textContent = 'Arşiv yüklenirken hata oluştu veya depo ayarları eksik.';
+    } catch {
+      // Resource list kapalıysa veya henüz hiç yükleme yapılmadıysa boş/bilgi durumu
+      renderGallery();
     }
   }
 
@@ -744,36 +738,35 @@
     const nameVal = document.getElementById('upload-name').value.trim();
     let uploadedCount = 0;
 
-    showStatus('Sunucuya yükleniyor…', '');
+    showStatus('Yükleniyor…', '');
 
     for (let i = 0; i < selectedFiles.length; i++) {
       const file = selectedFiles[i];
-      const ext = file.name.split('.').pop() || 'jpg';
       const displayName = selectedFiles.length === 1 && nameVal
         ? nameVal
         : (nameVal ? `${nameVal} (${i + 1})` : file.name.replace(/\.[^/.]+$/, ''));
 
-      const safeFileName = `${Date.now() + i}__${encodeURIComponent(displayName)}.${ext}`;
-      const base64Content = await toBase64(file);
-
-      const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.folder}/${safeFileName}`;
+      const formData = new FormData();
+      formData.append('file', file);
+      formData.append('upload_preset', CLOUDINARY_CONFIG.uploadPreset);
+      formData.append('tags', CLOUDINARY_CONFIG.tag);
+      formData.append('context', `caption=${displayName}`);
 
       try {
-        const res = await fetch(apiUrl, {
-          method: 'PUT',
-          headers: {
-            'Authorization': `Bearer ${GITHUB_CONFIG.token}`,
-            'Content-Type': 'application/json',
-            'Accept': 'application/vnd.github.v3+json'
-          },
-          body: JSON.stringify({
-            message: `Upload ${displayName}`,
-            content: base64Content,
-            branch: GITHUB_CONFIG.branch
-          })
+        const res = await fetch(`https://api.cloudinary.com/v1_1/${CLOUDINARY_CONFIG.cloudName}/image/upload`, {
+          method: 'POST',
+          body: formData
         });
 
-        if (res.ok) uploadedCount++;
+        if (res.ok) {
+          const uploaded = await res.json();
+          cachedPhotos.unshift({
+            id: uploaded.public_id,
+            name: displayName,
+            url: uploaded.secure_url
+          });
+          uploadedCount++;
+        }
       } catch (e) {
         console.error(e);
       }
@@ -782,21 +775,12 @@
     btn.disabled = false;
 
     if (uploadedCount > 0) {
-      showStatus(`${uploadedCount} fotoğraf herkese açık olarak yüklendi.`, 'success');
+      showStatus(`${uploadedCount} fotoğraf herkese açık yüklendi.`, 'success');
       resetUpload();
-      await fetchAndRenderGallery();
+      renderGallery();
     } else {
-      showStatus('Yükleme başarısız. GitHub token veya depo ayarlarını kontrol edin.', 'error');
+      showStatus('Yükleme başarısız. Cloud Name veya Unsigned Preset adını kontrol edin.', 'error');
     }
-  }
-
-  function toBase64(file) {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result.split(',')[1]);
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
   }
 
   function resetUpload() {
@@ -813,41 +797,9 @@
     el.className = 'upload-status ' + type;
   }
 
-  async function deletePhoto(sha, path, name) {
-    if (!confirm(`"${name}" kalıcı olarak silinsin mi?`)) return;
-
-    showStatus('Siliniyor…', '');
-    const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${path}`;
-
-    try {
-      const res = await fetch(apiUrl, {
-        method: 'DELETE',
-        headers: {
-          'Authorization': `Bearer ${GITHUB_CONFIG.token}`,
-          'Content-Type': 'application/json',
-          'Accept': 'application/vnd.github.v3+json'
-        },
-        body: JSON.stringify({
-          message: `Delete ${name}`,
-          sha: sha,
-          branch: GITHUB_CONFIG.branch
-        })
-      });
-
-      if (res.ok) {
-        showStatus('Fotoğraf silindi.', 'success');
-        await fetchAndRenderGallery();
-      } else {
-        showStatus('Silme işlemi başarısız.', 'error');
-      }
-    } catch {
-      showStatus('Silme sırasında bağlantı hatası oluştu.', 'error');
-    }
-  }
-
-  /* ── GALLERY RENDER & FORCE DOWNLOAD ── */
+  /* ── GALLERY ── */
   function renderGallery() {
-    const grid  = document.getElementById('gallery-grid');
+    const grid = document.getElementById('gallery-grid');
     const empty = document.getElementById('empty-state');
     const emptyText = document.getElementById('empty-text');
     const count = document.getElementById('gallery-count');
@@ -868,39 +820,22 @@
           src="${p.url}"
           alt="${escHtml(p.name)}"
           loading="lazy"
-          onclick="openLightbox('${p.id}')"
+          onclick="openLightbox('${escAttr(p.id)}')"
         >
         <div class="photo-overlay">
           <div class="photo-name">${escHtml(p.name)}</div>
           <div class="photo-actions">
-            <button
+            <a
               class="btn-download"
-              onclick="event.stopPropagation(); forceDownload('${p.url}', '${escAttr(p.fileName)}')"
-            >İndir</button>
-            ${currentRole === 'admin'
-              ? `<button class="btn-delete" onclick="event.stopPropagation(); deletePhoto('${p.sha}', '${escAttr(p.path)}', '${escAttr(p.name)}')">Sil</button>`
-              : ''}
+              href="${p.url}"
+              download="${escAttr(p.name)}"
+              target="_blank"
+              onclick="event.stopPropagation()"
+            >İndir</a>
           </div>
         </div>
       </div>
     `).join('');
-  }
-
-  async function forceDownload(url, filename) {
-    try {
-      const res = await fetch(url);
-      const blob = await res.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = blobUrl;
-      a.download = filename.replace(/^\d+__/, '');
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(blobUrl);
-    } catch {
-      window.open(url, '_blank');
-    }
   }
 
   /* ── LIGHTBOX ── */
@@ -909,7 +844,9 @@
     if (!p) return;
     document.getElementById('lightbox-img').src = p.url;
     const dl = document.getElementById('lightbox-dl');
-    dl.onclick = () => forceDownload(p.url, p.fileName);
+    dl.href = p.url;
+    dl.download = p.name;
+    dl.target = '_blank';
     dl.textContent = `İndir — ${p.name}`;
     document.getElementById('lightbox').classList.add('open');
     document.body.style.overflow = 'hidden';
