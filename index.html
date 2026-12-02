@@ -73,9 +73,7 @@
     margin-bottom: 8px;
   }
 
-  .lock-title span {
-    color: var(--accent);
-  }
+  .lock-title span { color: var(--accent); }
 
   .lock-sub {
     font-size: 13px;
@@ -109,14 +107,8 @@
     letter-spacing: 0.08em;
   }
 
-  .lock-input:focus {
-    border-color: var(--accent);
-  }
-
-  .lock-input::placeholder {
-    color: var(--text-dim);
-    letter-spacing: 0.05em;
-  }
+  .lock-input:focus { border-color: var(--accent); }
+  .lock-input::placeholder { color: var(--text-dim); letter-spacing: 0.05em; }
 
   .lock-btn {
     width: 100%;
@@ -158,7 +150,6 @@
     min-height: 100vh;
   }
 
-  /* HEADER */
   .header {
     background: var(--surface);
     border-bottom: 1px solid var(--border);
@@ -291,6 +282,7 @@
   }
 
   .upload-submit:hover { background: #aa0000; }
+  .upload-submit:disabled { background: #444; cursor: not-allowed; }
 
   .upload-name-input {
     flex: 1;
@@ -516,12 +508,12 @@
     text-transform: uppercase;
     padding: 10px 24px;
     text-decoration: none;
+    cursor: pointer;
     transition: background 0.15s;
   }
 
   .lightbox-dl:hover { background: #aa0000; }
 
-  /* SCROLLBAR */
   ::-webkit-scrollbar { width: 4px; }
   ::-webkit-scrollbar-track { background: var(--bg); }
   ::-webkit-scrollbar-thumb { background: var(--border); }
@@ -566,8 +558,6 @@
 
 <!-- MAIN APP -->
 <div id="app">
-
-  <!-- Header -->
   <header class="header">
     <div class="header-brand">ŞMGO <span>//</span> Gizli Arşiv</div>
     <div class="header-right">
@@ -578,14 +568,14 @@
 
   <!-- Admin Upload Panel -->
   <div id="upload-panel">
-    <span class="upload-label">Fotoğraf Yükle</span>
+    <span class="upload-label">Fotoğraf Yükle (cyberpengu1n)</span>
     <div class="upload-row">
       <div class="file-input-wrap">
         <div class="file-drop-zone" id="drop-label">Dosya seç veya buraya sürükle…</div>
         <input type="file" id="file-input" accept="image/*" multiple onchange="onFileSelect(this)">
       </div>
       <input type="text" class="upload-name-input" id="upload-name" placeholder="İsim (opsiyonel)" maxlength="80" />
-      <button class="upload-submit" onclick="uploadFiles()">Yükle</button>
+      <button class="upload-submit" id="upload-btn" onclick="uploadFiles()">Yükle</button>
     </div>
     <div class="upload-status" id="upload-status"></div>
   </div>
@@ -599,10 +589,9 @@
     <div class="gallery-grid" id="gallery-grid"></div>
     <div class="empty-state" id="empty-state" style="display:none;">
       <div class="empty-icon">🔒</div>
-      <p>Arşiv boş. Henüz fotoğraf yüklenmedi.</p>
+      <p id="empty-text">Arşiv boş. Henüz fotoğraf yüklenmedi.</p>
     </div>
   </div>
-
 </div>
 
 <!-- Lightbox -->
@@ -610,17 +599,26 @@
   <div class="lightbox-inner">
     <button class="lightbox-close" onclick="closeLightbox()">✕</button>
     <img id="lightbox-img" src="" alt="">
-    <a id="lightbox-dl" class="lightbox-dl" download>İndir</a>
+    <a id="lightbox-dl" class="lightbox-dl">İndir</a>
   </div>
 </div>
 
 <script>
-  const GUEST_PW  = '123';
-  const ADMIN_PW  = '2044';
-  const STORE_KEY = 'smgo_photos';
+  const GUEST_PW = '123';
+  const ADMIN_PW = '2044';
+
+  // ── BURAYI KENDİ BİLGİLERİNLE DOLDUR ──
+  const GITHUB_CONFIG = {
+    owner: 'emircanbaba',       // GitHub kullanıcı adın
+    repo: '-mgo-gizli-ar-iv-by-cyberpengu1n',             // Public olan GitHub depo adın
+    branch: 'main',                // Genelde 'main'
+    folder: 'uploads',             // Fotoğrafların kaydedileceği klasör
+    token: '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'   // Fine-grained Personal Access Token (Sadece bu depoya Contents: Read & Write yetkili)
+  };
 
   let currentRole = null;
   let selectedFiles = [];
+  let cachedPhotos = [];
 
   /* ── AUTH ── */
   function tryLogin() {
@@ -656,7 +654,7 @@
       badge.textContent = 'Misafir';
     }
 
-    renderGallery();
+    fetchAndRenderGallery();
   }
 
   function logout() {
@@ -669,18 +667,54 @@
     document.getElementById('role-badge').classList.remove('admin');
   }
 
-  /* ── STORAGE ── */
-  function loadPhotos() {
-    try {
-      return JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
-    } catch { return []; }
-  }
+  /* ── GITHUB PUBLIC STORAGE ── */
+  async function fetchAndRenderGallery() {
+    const grid  = document.getElementById('gallery-grid');
+    const empty = document.getElementById('empty-state');
+    const emptyText = document.getElementById('empty-text');
+    const count = document.getElementById('gallery-count');
 
-  function savePhotos(arr) {
+    empty.style.display = 'block';
+    emptyText.textContent = 'Arşiv yükleniyor…';
+    grid.innerHTML = '';
+
+    const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.folder}?ref=${GITHUB_CONFIG.branch}&t=${Date.now()}`;
+
     try {
-      localStorage.setItem(STORE_KEY, JSON.stringify(arr));
-    } catch (e) {
-      showStatus('Depolama dolu olabilir. Bazı fotoğraflar kaydedilemedi.', 'error');
+      const res = await fetch(apiUrl, {
+        headers: { 'Accept': 'application/vnd.github.v3+json' }
+      });
+
+      if (res.status === 404) {
+        cachedPhotos = [];
+        emptyText.textContent = 'Arşiv boş. Henüz fotoğraf yüklenmedi.';
+        count.textContent = '';
+        return;
+      }
+
+      if (!res.ok) throw new Error('Veri çekilemedi');
+
+      const files = await res.json();
+      cachedPhotos = files
+        .filter(f => f.type === 'file' && /\.(jpg|jpeg|png|gif|webp)$/i.test(f.name))
+        .map(f => {
+          // Dosya adı formatı: timestamp__Görünenİsim.uzantı
+          const cleanName = f.name.replace(/^\d+__/, '').replace(/\.[^/.]+$/, '');
+          return {
+            id: f.sha,
+            fileName: f.name,
+            path: f.path,
+            sha: f.sha,
+            name: decodeURIComponent(cleanName),
+            url: f.download_url
+          };
+        })
+        .reverse(); // En son yüklenen en üstte
+
+      renderGallery();
+    } catch (err) {
+      empty.style.display = 'block';
+      emptyText.textContent = 'Arşiv yüklenirken hata oluştu veya depo ayarları eksik.';
     }
   }
 
@@ -699,39 +733,68 @@
     }
   }
 
-  function uploadFiles() {
+  async function uploadFiles() {
     if (selectedFiles.length === 0) {
       showStatus('Önce dosya seçin.', 'error');
       return;
     }
 
+    const btn = document.getElementById('upload-btn');
+    btn.disabled = true;
     const nameVal = document.getElementById('upload-name').value.trim();
-    const photos  = loadPhotos();
-    let loaded    = 0;
+    let uploadedCount = 0;
 
-    showStatus('Yükleniyor…', '');
+    showStatus('Sunucuya yükleniyor…', '');
 
-    selectedFiles.forEach((file, i) => {
-      const reader = new FileReader();
-      reader.onload = e => {
-        const name = selectedFiles.length === 1 && nameVal
-          ? nameVal
-          : (nameVal ? `${nameVal} (${i+1})` : file.name.replace(/\.[^/.]+$/, ''));
-        photos.unshift({
-          id:   Date.now() + '_' + i,
-          name: name,
-          data: e.target.result,
-          type: file.type,
-          date: new Date().toLocaleDateString('tr-TR')
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const file = selectedFiles[i];
+      const ext = file.name.split('.').pop() || 'jpg';
+      const displayName = selectedFiles.length === 1 && nameVal
+        ? nameVal
+        : (nameVal ? `${nameVal} (${i + 1})` : file.name.replace(/\.[^/.]+$/, ''));
+
+      const safeFileName = `${Date.now() + i}__${encodeURIComponent(displayName)}.${ext}`;
+      const base64Content = await toBase64(file);
+
+      const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${GITHUB_CONFIG.folder}/${safeFileName}`;
+
+      try {
+        const res = await fetch(apiUrl, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${GITHUB_CONFIG.token}`,
+            'Content-Type': 'application/json',
+            'Accept': 'application/vnd.github.v3+json'
+          },
+          body: JSON.stringify({
+            message: `Upload ${displayName}`,
+            content: base64Content,
+            branch: GITHUB_CONFIG.branch
+          })
         });
-        loaded++;
-        if (loaded === selectedFiles.length) {
-          savePhotos(photos);
-          renderGallery();
-          showStatus(`${loaded} fotoğraf yüklendi.`, 'success');
-          resetUpload();
-        }
-      };
+
+        if (res.ok) uploadedCount++;
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    btn.disabled = false;
+
+    if (uploadedCount > 0) {
+      showStatus(`${uploadedCount} fotoğraf herkese açık olarak yüklendi.`, 'success');
+      resetUpload();
+      await fetchAndRenderGallery();
+    } else {
+      showStatus('Yükleme başarısız. GitHub token veya depo ayarlarını kontrol edin.', 'error');
+    }
+  }
+
+  function toBase64(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = reject;
       reader.readAsDataURL(file);
     });
   }
@@ -750,33 +813,59 @@
     el.className = 'upload-status ' + type;
   }
 
-  function deletePhoto(id) {
-    let photos = loadPhotos();
-    photos = photos.filter(p => p.id !== id);
-    savePhotos(photos);
-    renderGallery();
+  async function deletePhoto(sha, path, name) {
+    if (!confirm(`"${name}" kalıcı olarak silinsin mi?`)) return;
+
+    showStatus('Siliniyor…', '');
+    const apiUrl = `https://api.github.com/repos/${GITHUB_CONFIG.owner}/${GITHUB_CONFIG.repo}/contents/${path}`;
+
+    try {
+      const res = await fetch(apiUrl, {
+        method: 'DELETE',
+        headers: {
+          'Authorization': `Bearer ${GITHUB_CONFIG.token}`,
+          'Content-Type': 'application/json',
+          'Accept': 'application/vnd.github.v3+json'
+        },
+        body: JSON.stringify({
+          message: `Delete ${name}`,
+          sha: sha,
+          branch: GITHUB_CONFIG.branch
+        })
+      });
+
+      if (res.ok) {
+        showStatus('Fotoğraf silindi.', 'success');
+        await fetchAndRenderGallery();
+      } else {
+        showStatus('Silme işlemi başarısız.', 'error');
+      }
+    } catch {
+      showStatus('Silme sırasında bağlantı hatası oluştu.', 'error');
+    }
   }
 
-  /* ── GALLERY ── */
+  /* ── GALLERY RENDER & FORCE DOWNLOAD ── */
   function renderGallery() {
-    const photos = loadPhotos();
-    const grid   = document.getElementById('gallery-grid');
-    const empty  = document.getElementById('empty-state');
-    const count  = document.getElementById('gallery-count');
+    const grid  = document.getElementById('gallery-grid');
+    const empty = document.getElementById('empty-state');
+    const emptyText = document.getElementById('empty-text');
+    const count = document.getElementById('gallery-count');
 
-    count.textContent = photos.length > 0 ? `${photos.length} fotoğraf` : '';
+    count.textContent = cachedPhotos.length > 0 ? `${cachedPhotos.length} fotoğraf` : '';
 
-    if (photos.length === 0) {
+    if (cachedPhotos.length === 0) {
       grid.innerHTML = '';
       empty.style.display = 'block';
+      emptyText.textContent = 'Arşiv boş. Henüz fotoğraf yüklenmedi.';
       return;
     }
 
     empty.style.display = 'none';
-    grid.innerHTML = photos.map(p => `
+    grid.innerHTML = cachedPhotos.map(p => `
       <div class="photo-card">
         <img
-          src="${p.data}"
+          src="${p.url}"
           alt="${escHtml(p.name)}"
           loading="lazy"
           onclick="openLightbox('${p.id}')"
@@ -784,14 +873,12 @@
         <div class="photo-overlay">
           <div class="photo-name">${escHtml(p.name)}</div>
           <div class="photo-actions">
-            <a
+            <button
               class="btn-download"
-              href="${p.data}"
-              download="${escAttr(p.name)}"
-              onclick="event.stopPropagation()"
-            >İndir</a>
+              onclick="event.stopPropagation(); forceDownload('${p.url}', '${escAttr(p.fileName)}')"
+            >İndir</button>
             ${currentRole === 'admin'
-              ? `<button class="btn-delete" onclick="event.stopPropagation(); deletePhoto('${p.id}')">Sil</button>`
+              ? `<button class="btn-delete" onclick="event.stopPropagation(); deletePhoto('${p.sha}', '${escAttr(p.path)}', '${escAttr(p.name)}')">Sil</button>`
               : ''}
           </div>
         </div>
@@ -799,15 +886,30 @@
     `).join('');
   }
 
+  async function forceDownload(url, filename) {
+    try {
+      const res = await fetch(url);
+      const blob = await res.blob();
+      const blobUrl = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = blobUrl;
+      a.download = filename.replace(/^\d+__/, '');
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(blobUrl);
+    } catch {
+      window.open(url, '_blank');
+    }
+  }
+
   /* ── LIGHTBOX ── */
   function openLightbox(id) {
-    const photos = loadPhotos();
-    const p = photos.find(ph => ph.id === id);
+    const p = cachedPhotos.find(ph => ph.id === id);
     if (!p) return;
-    document.getElementById('lightbox-img').src = p.data;
+    document.getElementById('lightbox-img').src = p.url;
     const dl = document.getElementById('lightbox-dl');
-    dl.href     = p.data;
-    dl.download = p.name;
+    dl.onclick = () => forceDownload(p.url, p.fileName);
     dl.textContent = `İndir — ${p.name}`;
     document.getElementById('lightbox').classList.add('open');
     document.body.style.overflow = 'hidden';
@@ -825,11 +927,10 @@
     if (e.key === 'Escape') closeLightbox({ target: document.getElementById('lightbox') });
   });
 
-  /* ── HELPERS ── */
   function escHtml(str) {
-    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    return str.replace(/&/g,'&').replace(/</g,'<').replace(/>/g,'>').replace(/"/g,'"');
   }
-  function escAttr(str) { return escHtml(str); }
+  function escAttr(str) { return escHtml(str).replace(/'/g, "\\'"); }
 </script>
 </body>
 </html>
