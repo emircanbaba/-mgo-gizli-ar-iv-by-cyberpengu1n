@@ -1,0 +1,835 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ŞMGO — Gizli İfşa Arşivi</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@400;500;700&display=swap');
+
+  :root {
+    --bg: #080808;
+    --surface: #111111;
+    --surface2: #1a1a1a;
+    --border: #222222;
+    --accent: #cc0000;
+    --accent-dim: #880000;
+    --text: #e8e8e8;
+    --text-muted: #666666;
+    --text-dim: #333333;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    padding-top: var(--safe-top);
+    padding-bottom: var(--safe-bottom);
+  }
+
+  /* ── LOCK SCREEN ── */
+  #lockscreen {
+    position: fixed;
+    inset: 0;
+    background: var(--bg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    padding: 24px;
+  }
+
+  .lock-box {
+    width: 100%;
+    max-width: 380px;
+    text-align: center;
+  }
+
+  .lock-logo {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.25em;
+    color: var(--text-muted);
+    margin-bottom: 32px;
+    text-transform: uppercase;
+  }
+
+  .lock-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--text);
+    line-height: 1.2;
+    margin-bottom: 8px;
+  }
+
+  .lock-title span {
+    color: var(--accent);
+  }
+
+  .lock-sub {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 40px;
+    font-weight: 300;
+  }
+
+  .lock-divider {
+    width: 40px;
+    height: 1px;
+    background: var(--accent);
+    margin: 0 auto 36px;
+  }
+
+  .lock-input-wrap {
+    position: relative;
+    margin-bottom: 12px;
+  }
+
+  .lock-input {
+    width: 100%;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 15px;
+    padding: 14px 16px;
+    outline: none;
+    transition: border-color 0.2s;
+    letter-spacing: 0.08em;
+  }
+
+  .lock-input:focus {
+    border-color: var(--accent);
+  }
+
+  .lock-input::placeholder {
+    color: var(--text-dim);
+    letter-spacing: 0.05em;
+  }
+
+  .lock-btn {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    border: none;
+    padding: 14px;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: background 0.15s;
+  }
+
+  .lock-btn:hover { background: #aa0000; }
+  .lock-btn:active { background: #880000; }
+
+  .lock-error {
+    font-size: 12px;
+    color: var(--accent);
+    margin-top: 10px;
+    min-height: 16px;
+    letter-spacing: 0.03em;
+  }
+
+  .lock-footer {
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 40px;
+    letter-spacing: 0.04em;
+  }
+
+  /* ── MAIN APP ── */
+  #app {
+    display: none;
+    min-height: 100vh;
+  }
+
+  /* HEADER */
+  .header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 56px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .header-brand {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+  }
+
+  .header-brand span { color: var(--accent); }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .role-badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 3px 8px;
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+
+  .role-badge.admin {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .logout-btn {
+    font-size: 11px;
+    color: var(--text-muted);
+    background: none;
+    border: none;
+    cursor: pointer;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    padding: 4px 0;
+    transition: color 0.15s;
+  }
+
+  .logout-btn:hover { color: var(--text); }
+
+  /* ADMIN UPLOAD PANEL */
+  #upload-panel {
+    display: none;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 24px;
+  }
+
+  #upload-panel.visible { display: block; }
+
+  .upload-label {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    display: block;
+  }
+
+  .upload-row {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+
+  .file-input-wrap {
+    flex: 1;
+    min-width: 200px;
+    position: relative;
+  }
+
+  #file-input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
+    width: 100%;
+    height: 100%;
+  }
+
+  .file-drop-zone {
+    border: 1px dashed var(--border);
+    padding: 14px 16px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: border-color 0.15s;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .file-drop-zone:hover { border-color: var(--accent); }
+  .file-drop-zone.has-files { color: var(--text); border-color: #444; }
+
+  .upload-submit {
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    border: none;
+    padding: 14px 20px;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 0.15s;
+    flex-shrink: 0;
+  }
+
+  .upload-submit:hover { background: #aa0000; }
+
+  .upload-name-input {
+    flex: 1;
+    min-width: 160px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    font-size: 13px;
+    padding: 14px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  .upload-name-input:focus { border-color: var(--accent); }
+  .upload-name-input::placeholder { color: var(--text-dim); }
+
+  .upload-status {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    min-height: 16px;
+  }
+
+  .upload-status.success { color: #22aa44; }
+  .upload-status.error { color: var(--accent); }
+
+  /* GALLERY */
+  .gallery-container {
+    padding: 28px 24px;
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+
+  .gallery-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .gallery-title {
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .gallery-count {
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+
+  .gallery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    gap: 2px;
+  }
+
+  .photo-card {
+    position: relative;
+    aspect-ratio: 1;
+    overflow: hidden;
+    background: var(--surface);
+    cursor: pointer;
+  }
+
+  .photo-card img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.3s ease, filter 0.3s ease;
+  }
+
+  .photo-card:hover img {
+    transform: scale(1.04);
+    filter: brightness(0.65);
+  }
+
+  .photo-overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-end;
+    padding: 16px;
+    opacity: 0;
+    transition: opacity 0.25s;
+    background: linear-gradient(to top, rgba(0,0,0,0.85) 0%, transparent 50%);
+  }
+
+  .photo-card:hover .photo-overlay { opacity: 1; }
+
+  .photo-name {
+    font-size: 12px;
+    font-weight: 500;
+    color: #fff;
+    text-align: center;
+    margin-bottom: 10px;
+    width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .photo-actions {
+    display: flex;
+    gap: 6px;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .btn-download {
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: none;
+    padding: 7px 14px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+    transition: background 0.15s;
+    flex: 1;
+    text-align: center;
+  }
+
+  .btn-download:hover { background: #aa0000; }
+
+  .btn-delete {
+    background: rgba(255,255,255,0.08);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: 1px solid rgba(255,255,255,0.15);
+    padding: 7px 14px;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+
+  .btn-delete:hover { background: rgba(200,0,0,0.4); }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center;
+    padding: 80px 24px;
+    color: var(--text-dim);
+  }
+
+  .empty-state .empty-icon {
+    font-size: 36px;
+    margin-bottom: 16px;
+    opacity: 0.3;
+  }
+
+  .empty-state p {
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+
+  /* LIGHTBOX */
+  #lightbox {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.95);
+    z-index: 500;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  #lightbox.open { display: flex; }
+
+  .lightbox-inner {
+    position: relative;
+    max-width: 90vw;
+    max-height: 90vh;
+  }
+
+  #lightbox img {
+    max-width: 90vw;
+    max-height: 85vh;
+    object-fit: contain;
+    display: block;
+  }
+
+  .lightbox-close {
+    position: absolute;
+    top: -40px;
+    right: 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    transition: color 0.15s;
+  }
+
+  .lightbox-close:hover { color: #fff; }
+
+  .lightbox-dl {
+    display: block;
+    margin-top: 12px;
+    text-align: center;
+    background: var(--accent);
+    color: #fff;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 10px 24px;
+    text-decoration: none;
+    transition: background 0.15s;
+  }
+
+  .lightbox-dl:hover { background: #aa0000; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); }
+  ::-webkit-scrollbar-thumb:hover { background: #444; }
+
+  @media (max-width: 600px) {
+    .header { padding: 0 16px; }
+    .gallery-container { padding: 20px 16px; }
+    .gallery-grid { grid-template-columns: repeat(2, 1fr); gap: 2px; }
+    #upload-panel { padding: 16px; }
+    .upload-row { flex-direction: column; }
+    .upload-submit { width: 100%; }
+  }
+</style>
+</head>
+<body>
+
+<!-- LOCK SCREEN -->
+<div id="lockscreen">
+  <div class="lock-box">
+    <div class="lock-logo">Gizli Arşiv Sistemi</div>
+    <div class="lock-title">ŞMGO<br><span>İfşa Arşivi</span></div>
+    <div class="lock-divider"></div>
+    <div class="lock-sub">Erişim kısıtlıdır. Şifrenizi girin.</div>
+
+    <div class="lock-input-wrap">
+      <input
+        type="password"
+        id="pw-input"
+        class="lock-input"
+        placeholder="••••••••"
+        autocomplete="off"
+        maxlength="32"
+      />
+    </div>
+
+    <button class="lock-btn" onclick="tryLogin()">Giriş Yap</button>
+    <div class="lock-error" id="lock-error"></div>
+    <div class="lock-footer">Yetkisiz erişim yasaktır.</div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app">
+
+  <!-- Header -->
+  <header class="header">
+    <div class="header-brand">ŞMGO <span>//</span> Gizli Arşiv</div>
+    <div class="header-right">
+      <span class="role-badge" id="role-badge">Misafir</span>
+      <button class="logout-btn" onclick="logout()">Çıkış</button>
+    </div>
+  </header>
+
+  <!-- Admin Upload Panel -->
+  <div id="upload-panel">
+    <span class="upload-label">Fotoğraf Yükle</span>
+    <div class="upload-row">
+      <div class="file-input-wrap">
+        <div class="file-drop-zone" id="drop-label">Dosya seç veya buraya sürükle…</div>
+        <input type="file" id="file-input" accept="image/*" multiple onchange="onFileSelect(this)">
+      </div>
+      <input type="text" class="upload-name-input" id="upload-name" placeholder="İsim (opsiyonel)" maxlength="80" />
+      <button class="upload-submit" onclick="uploadFiles()">Yükle</button>
+    </div>
+    <div class="upload-status" id="upload-status"></div>
+  </div>
+
+  <!-- Gallery -->
+  <div class="gallery-container">
+    <div class="gallery-header">
+      <span class="gallery-title">Arşiv</span>
+      <span class="gallery-count" id="gallery-count"></span>
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+    <div class="empty-state" id="empty-state" style="display:none;">
+      <div class="empty-icon">🔒</div>
+      <p>Arşiv boş. Henüz fotoğraf yüklenmedi.</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- Lightbox -->
+<div id="lightbox" onclick="closeLightbox(event)">
+  <div class="lightbox-inner">
+    <button class="lightbox-close" onclick="closeLightbox()">✕</button>
+    <img id="lightbox-img" src="" alt="">
+    <a id="lightbox-dl" class="lightbox-dl" download>İndir</a>
+  </div>
+</div>
+
+<script>
+  const GUEST_PW  = '123';
+  const ADMIN_PW  = '2044';
+  const STORE_KEY = 'smgo_photos';
+
+  let currentRole = null;
+  let selectedFiles = [];
+
+  /* ── AUTH ── */
+  function tryLogin() {
+    const val = document.getElementById('pw-input').value.trim();
+    if (val === ADMIN_PW) {
+      currentRole = 'admin';
+      enterApp();
+    } else if (val === GUEST_PW) {
+      currentRole = 'guest';
+      enterApp();
+    } else {
+      const err = document.getElementById('lock-error');
+      err.textContent = 'Hatalı şifre. Tekrar deneyin.';
+      document.getElementById('pw-input').value = '';
+      setTimeout(() => { err.textContent = ''; }, 3000);
+    }
+  }
+
+  document.getElementById('pw-input').addEventListener('keydown', e => {
+    if (e.key === 'Enter') tryLogin();
+  });
+
+  function enterApp() {
+    document.getElementById('lockscreen').style.display = 'none';
+    document.getElementById('app').style.display = 'block';
+
+    const badge = document.getElementById('role-badge');
+    if (currentRole === 'admin') {
+      badge.textContent = 'Admin';
+      badge.classList.add('admin');
+      document.getElementById('upload-panel').classList.add('visible');
+    } else {
+      badge.textContent = 'Misafir';
+    }
+
+    renderGallery();
+  }
+
+  function logout() {
+    currentRole = null;
+    selectedFiles = [];
+    document.getElementById('pw-input').value = '';
+    document.getElementById('lockscreen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+    document.getElementById('upload-panel').classList.remove('visible');
+    document.getElementById('role-badge').classList.remove('admin');
+  }
+
+  /* ── STORAGE ── */
+  function loadPhotos() {
+    try {
+      return JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+    } catch { return []; }
+  }
+
+  function savePhotos(arr) {
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(arr));
+    } catch (e) {
+      showStatus('Depolama dolu olabilir. Bazı fotoğraflar kaydedilemedi.', 'error');
+    }
+  }
+
+  /* ── UPLOAD ── */
+  function onFileSelect(input) {
+    selectedFiles = Array.from(input.files);
+    const label = document.getElementById('drop-label');
+    if (selectedFiles.length === 0) {
+      label.textContent = 'Dosya seç veya buraya sürükle…';
+      label.classList.remove('has-files');
+    } else {
+      label.textContent = selectedFiles.length === 1
+        ? selectedFiles[0].name
+        : `${selectedFiles.length} dosya seçildi`;
+      label.classList.add('has-files');
+    }
+  }
+
+  function uploadFiles() {
+    if (selectedFiles.length === 0) {
+      showStatus('Önce dosya seçin.', 'error');
+      return;
+    }
+
+    const nameVal = document.getElementById('upload-name').value.trim();
+    const photos  = loadPhotos();
+    let loaded    = 0;
+
+    showStatus('Yükleniyor…', '');
+
+    selectedFiles.forEach((file, i) => {
+      const reader = new FileReader();
+      reader.onload = e => {
+        const name = selectedFiles.length === 1 && nameVal
+          ? nameVal
+          : (nameVal ? `${nameVal} (${i+1})` : file.name.replace(/\.[^/.]+$/, ''));
+        photos.unshift({
+          id:   Date.now() + '_' + i,
+          name: name,
+          data: e.target.result,
+          type: file.type,
+          date: new Date().toLocaleDateString('tr-TR')
+        });
+        loaded++;
+        if (loaded === selectedFiles.length) {
+          savePhotos(photos);
+          renderGallery();
+          showStatus(`${loaded} fotoğraf yüklendi.`, 'success');
+          resetUpload();
+        }
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function resetUpload() {
+    selectedFiles = [];
+    document.getElementById('file-input').value = '';
+    document.getElementById('upload-name').value = '';
+    document.getElementById('drop-label').textContent = 'Dosya seç veya buraya sürükle…';
+    document.getElementById('drop-label').classList.remove('has-files');
+  }
+
+  function showStatus(msg, type) {
+    const el = document.getElementById('upload-status');
+    el.textContent = msg;
+    el.className = 'upload-status ' + type;
+  }
+
+  function deletePhoto(id) {
+    let photos = loadPhotos();
+    photos = photos.filter(p => p.id !== id);
+    savePhotos(photos);
+    renderGallery();
+  }
+
+  /* ── GALLERY ── */
+  function renderGallery() {
+    const photos = loadPhotos();
+    const grid   = document.getElementById('gallery-grid');
+    const empty  = document.getElementById('empty-state');
+    const count  = document.getElementById('gallery-count');
+
+    count.textContent = photos.length > 0 ? `${photos.length} fotoğraf` : '';
+
+    if (photos.length === 0) {
+      grid.innerHTML = '';
+      empty.style.display = 'block';
+      return;
+    }
+
+    empty.style.display = 'none';
+    grid.innerHTML = photos.map(p => `
+      <div class="photo-card">
+        <img
+          src="${p.data}"
+          alt="${escHtml(p.name)}"
+          loading="lazy"
+          onclick="openLightbox('${p.id}')"
+        >
+        <div class="photo-overlay">
+          <div class="photo-name">${escHtml(p.name)}</div>
+          <div class="photo-actions">
+            <a
+              class="btn-download"
+              href="${p.data}"
+              download="${escAttr(p.name)}"
+              onclick="event.stopPropagation()"
+            >İndir</a>
+            ${currentRole === 'admin'
+              ? `<button class="btn-delete" onclick="event.stopPropagation(); deletePhoto('${p.id}')">Sil</button>`
+              : ''}
+          </div>
+        </div>
+      </div>
+    `).join('');
+  }
+
+  /* ── LIGHTBOX ── */
+  function openLightbox(id) {
+    const photos = loadPhotos();
+    const p = photos.find(ph => ph.id === id);
+    if (!p) return;
+    document.getElementById('lightbox-img').src = p.data;
+    const dl = document.getElementById('lightbox-dl');
+    dl.href     = p.data;
+    dl.download = p.name;
+    dl.textContent = `İndir — ${p.name}`;
+    document.getElementById('lightbox').classList.add('open');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeLightbox(e) {
+    if (!e || e.target === document.getElementById('lightbox') || e.target.classList.contains('lightbox-close')) {
+      document.getElementById('lightbox').classList.remove('open');
+      document.getElementById('lightbox-img').src = '';
+      document.body.style.overflow = '';
+    }
+  }
+
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeLightbox({ target: document.getElementById('lightbox') });
+  });
+
+  /* ── HELPERS ── */
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function escAttr(str) { return escHtml(str); }
+</script>
+</body>
+</html>
