@@ -1,1 +1,0 @@
-# -mgo-gizli-ar-iv-by-cyberpengu1n
