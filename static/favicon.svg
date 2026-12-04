@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#16161c"/>
+      <stop offset="1" stop-color="#08080b"/>
+    </linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff7561"/>
+      <stop offset="1" stop-color="#d31313"/>
+    </linearGradient>
+  </defs>
+  <rect width="64" height="64" rx="15" fill="url(#bg)"/>
+  <rect x="5.5" y="5.5" width="53" height="53" rx="11" fill="none" stroke="#ff5a4a" stroke-opacity=".32"/>
+  <text x="32" y="43" fill="url(#ink)" font-family="Georgia, 'Times New Roman', serif" font-size="33" text-anchor="middle">Ş</text>
+  <rect x="18" y="49" width="28" height="2" rx="1" fill="#ff3b3b" opacity=".55"/>
+</svg>

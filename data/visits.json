@@ -1,0 +1,101 @@
+[
+  {
+    "time": "2026-12-04T13:34:59Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; tr-TR) WindowsPowerShell/5.1.26100.10068",
+    "referrer": "",
+    "event": "visit",
+    "role": null,
+    "path": "/"
+  },
+  {
+    "time": "2026-12-04T13:35:10Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; tr-TR) WindowsPowerShell/5.1.26100.10068",
+    "referrer": "",
+    "event": "login",
+    "role": "guest",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:10Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; tr-TR) WindowsPowerShell/5.1.26100.10068",
+    "referrer": "",
+    "event": "login",
+    "role": "admin",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:18Z",
+    "ip": "127.0.0.1",
+    "agent": "curl/8.23.0",
+    "referrer": "",
+    "event": "login",
+    "role": "admin",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:18Z",
+    "ip": "127.0.0.1",
+    "agent": "curl/8.23.0",
+    "referrer": "",
+    "event": "login_failed",
+    "role": null,
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:29Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; tr-TR) WindowsPowerShell/5.1.26100.10068",
+    "referrer": "",
+    "event": "login",
+    "role": "guest",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:30Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT; Windows NT 10.0; tr-TR) WindowsPowerShell/5.1.26100.10068",
+    "referrer": "",
+    "event": "login",
+    "role": "admin",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:35:37Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36",
+    "referrer": "",
+    "event": "visit",
+    "role": null,
+    "path": "/"
+  },
+  {
+    "time": "2026-12-04T13:35:56Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36",
+    "referrer": "http://127.0.0.1:5055/",
+    "event": "login",
+    "role": "admin",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:37:26Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36",
+    "referrer": "http://127.0.0.1:5055/",
+    "event": "login",
+    "role": "guest",
+    "path": "/api/login"
+  },
+  {
+    "time": "2026-12-04T13:38:49Z",
+    "ip": "127.0.0.1",
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.7977.167 Safari/537.36",
+    "referrer": "",
+    "event": "visit",
+    "role": null,
+    "path": "/"
+  }
+]
